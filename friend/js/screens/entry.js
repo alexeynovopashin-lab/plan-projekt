@@ -34,7 +34,7 @@ function histRow(ev) {
     }
     case "image": t = "Картинка изменена"; sub = "оригинал сохранён рядом"; glyph = "pencil"; break;
     case "dates": t = [("due" in ev) && (ev.due ? "Срок: " + dateLong(ev.due) : "Срок убран"), ("start" in ev) && ev.start && "Начать: " + dateLong(ev.start)].filter(Boolean).join(" · "); glyph = "calendar"; break;
-    case "classify": t = [("project" in ev) && ("Проект: " + esc(project(ev.project)?.title || "Входящие")), ("type" in ev) && ("Тип: " + (typeTitle(ev.type) || "без типа")), ("urgency" in ev) && ("Срочность: " + (urgencyTitle(ev.urgency) || "не задана"))].filter(Boolean).join(" · "); glyph = "folder"; break;
+    case "classify": t = [("project" in ev) && ("Тема: " + esc(project(ev.project)?.title || "Входящие")), ("type" in ev) && ("Тип: " + (typeTitle(ev.type) || "без типа")), ("urgency" in ev) && ("Срочность: " + (urgencyTitle(ev.urgency) || "не задана"))].filter(Boolean).join(" · "); glyph = "folder"; break;
     case "comment": t = "Заметка агента"; sub = esc(ev.text); glyph = "bubble"; break;
     case "text": t = "Текст изменён"; sub = esc(ev.text.length > 120 ? ev.text.slice(0, 120) + "…" : ev.text); glyph = "pencil"; break;
     default: t = ev.kind;

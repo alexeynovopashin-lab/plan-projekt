@@ -1,9 +1,10 @@
 // Capture sheet «+» (docs/screens.md §2.3), after «Новое напоминание» (refs/11, refs/12).
-import { createEntry, addEvent, project, allEntries, done, state, actualProjects } from "../store.js";
+import { createEntry, addEvent, project, allEntries, done, activeProjects, actualProjects } from "../store.js";
 import { TYPES } from "../contract.js";
 import { editImage } from "./imgedit.js";
 import { el, esc, openSheet, toJpeg, projIcon, toast, stamp, headTags } from "../ui.js";
 import { icon } from "../icons.js";
+import { projectEditor } from "./settings.js";
 import { pickProject } from "../actions.js";
 
 let kbBound = false;
@@ -51,8 +52,8 @@ export function capture({ project: tag = null, type = null } = {}) {
         <button class="row" data-more><span class="r-ic" style="--c:var(--gray)">${icon("ellipsis")}</span><span class="r-main"><span class="r-t">Подробно</span><span class="r-s">начать, связано с…</span></span>${icon("chevron.down", "chev")}</button>
         <div data-more-body hidden></div>
       </div>
-      <div class="panel"></div>
     </div>
+    <div class="panel"></div>
     <div class="accessory glass">
       <label aria-label="Картинка" style="display:grid;place-items:center;height:52px">${icon("camera")}<input type="file" accept="image/*" class="sr" multiple></label>
       <button data-p="type" aria-label="Тип">${icon("lightbulb")}</button>
@@ -67,9 +68,9 @@ export function capture({ project: tag = null, type = null } = {}) {
   // From the home «+» there is no project yet: the same project buttons as in «Входящие» —
   // pick now, or leave it and sort it there later (Alexey, 17.11).
   const pickRow = box.querySelector(".cap-pick");
-  if (!tag) {
+  function renderChoices() {
     const act = actualProjects();
-    const order = [...act, ...state.projects.filter(p => !act.includes(p))];
+    const order = [...act, ...activeProjects().filter(p => !act.includes(p))];
     pickRow.hidden = false;
     const row = pickRow.querySelector(".i-proj");
     row.innerHTML = `<button data-tag=""><span class="pico lg" style="--c:var(--gray)">${icon("tray")}</span><span class="t">Входящие</span></button>` +
@@ -80,11 +81,26 @@ export function capture({ project: tag = null, type = null } = {}) {
       b.addEventListener("click", () => { st.tag = b.dataset.tag || null; paintProject(); });
     });
   }
+  if (!tag) renderChoices();
+  const addTopic = el(`<button class="row accent-t"><span class="r-main">Новая тема</span>${icon("plus")}</button>`);
+  box.querySelector(".cap-meta").appendChild(addTopic);
+  addTopic.addEventListener("click", () => {
+    const editor = projectEditor({ fresh: true }, created => {
+      sheet.close();
+      if (!created) return;
+      st.tag = created;
+      renderChoices();
+      paintProject();
+      pickRow.querySelector(".on")?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
+    const sheet = openSheet(editor, { tall: true, cls: "cap-sheet" });
+    editor.focusFirst();
+  });
   function paintProject() {
     pickRow.querySelectorAll("button").forEach(b => b.classList.toggle("on", (b.dataset.tag || null) === (st.tag || null)));
     const p = project(st.tag);
     box.querySelector("[data-proj]").innerHTML = `${st.tag ? projIcon(st.tag) : `<span class="pico" style="--c:var(--gray)">${icon("tray")}</span>`}
-      <span class="r-main"><span class="r-t">${esc(p ? p.title : "Входящие")}</span><span class="r-s">${p ? "проект" : "без проекта — разберёте во «Входящих»"}</span></span>${icon("chevron.right", "chev")}`;
+      <span class="r-main"><span class="r-t">${esc(p ? p.title : "Входящие")}</span><span class="r-s">${p ? "тема" : "без темы — разберёте во «Входящих»"}</span></span>${icon("chevron.right", "chev")}`;
   }
   function paintChips() {
     const t = TYPES.find(x => x.id === st.type);
@@ -102,9 +118,18 @@ export function capture({ project: tag = null, type = null } = {}) {
     box.querySelectorAll(".accessory [data-p]").forEach(b => b.classList.toggle("on",
       (b.dataset.p === "type" && !!st.type) || (b.dataset.p === "due" && !!st.due) || (b.dataset.p === "tag" && st.tags.length > 0)));
   }
+  function readTag() {
+    const value = panel.querySelector('input[type="text"]')?.value || "";
+    const tag = value.trim().replace(/^#+/, "").trim().toLowerCase();
+    if (tag && !st.tags.includes(tag)) st.tags.push(tag);
+  }
   const valid = () => { ok.disabled = !ta.value.trim() && !st.files.length; };
 
   function showPanel(kind) {
+    if (st.panel === "tag") {
+      readTag();
+      paintChips();
+    }
     st.panel = st.panel === kind ? null : kind;
     panel.innerHTML = "";
     if (!st.panel) return;
@@ -132,9 +157,7 @@ export function capture({ project: tag = null, type = null } = {}) {
       inp.addEventListener("keydown", e => {
         if (e.key === "Enter") {
           e.preventDefault();
-          const v = inp.value.trim().toLowerCase();
-          if (v && !st.tags.includes(v)) st.tags.push(v);
-          paintChips(); showPanel(null); ta.focus();
+          showPanel(null); ta.focus();
         }
       });
       panel.appendChild(row);
@@ -192,6 +215,7 @@ export function capture({ project: tag = null, type = null } = {}) {
   ok.addEventListener("click", async () => {
     const text = ta.value.trim();
     if (!text && !st.files.length) return;
+    readTag();
     ok.disabled = true;
     const id = await createEntry({ text, project: st.tag, type: st.type, urgency: st.urgency, images: st.files }, { silent: true });
     for (const t of st.tags) await addEvent({ entry: id, kind: "tag", add: t }, { silent: true });

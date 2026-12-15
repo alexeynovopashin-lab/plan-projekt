@@ -366,12 +366,13 @@ button.row:active, .row.tap:active { background: var(--press); }
 
 .kb-open .cap textarea { min-height: 48px; }
 .kb-open .cap .cap-pick { margin-top: 8px; }
-.kb-open .cap .panel { bottom: calc(var(--kb, 0px) + 64px); }
 .accessory button { height: 52px; display: grid; place-items: center; }
 .accessory button.on { color: var(--accent); }
 .accessory .ic { width: 24px; height: 24px; }
 
-.cap .panel { position: fixed; left: 0; right: 0; z-index: 5; bottom: calc(var(--bar-bottom) + 58px); }
+.cap .panel { flex: none; }
+.cap .panel input { min-width: 0; }
+.cap-sheet .screen .mini-title { opacity: 1; }
 .cap .panel .inline-pick { padding: 8px 12px; }
 .cap .panel .inline-pick button { background: var(--glass-fill); -webkit-backdrop-filter: var(--glass-optic); backdrop-filter: var(--glass-optic); box-shadow: 0 4px 14px var(--glass-cast); }
 .cap .panel .inline-pick button.on { background: var(--accent); }

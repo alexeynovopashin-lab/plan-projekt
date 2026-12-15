@@ -114,6 +114,11 @@ export function feed(route) {
 
   const fill = () => {
     body.innerHTML = "";
+    const current = project(p.tag) || p;
+    s.querySelector(".mini-title").textContent = current.title;
+    const heading = s.querySelector(".large-title");
+    heading.textContent = current.title;
+    heading.style.setProperty("--c", `var(--${current.color || "gray"})`);
     const mine = allEntries().filter(e => e.project === p.tag).map(view);
     const fid = feedFilter.get(p.tag) || "open";
     const seg = el(`<div class="seg">${FILTERS.map(f => `<button data-f="${f.id}" class="${f.id === fid ? "on" : ""}">${f.t}<span class="n">${mine.filter(f.f).length}</span></button>`).join("")}</div>`);

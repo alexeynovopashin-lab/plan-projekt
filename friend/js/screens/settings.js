@@ -111,20 +111,18 @@ export function settings() {
   }));
   body.appendChild(seg);
 
-  body.appendChild(el('<div class="sec-cap">ПРОЕКТЫ</div>'));
+  body.appendChild(el('<div class="sec-cap">ТЕМЫ</div>'));
   const g = el('<div class="group"></div>');
   for (const p of state.projects.slice().sort((a, b) => a.title.localeCompare(b.title, "ru"))) {
-    const r = el(`<button class="row"><span class="pico" style="--c:var(--${p.color || "gray"})">${icon(p.icon || "list.bullet")}</span><span class="r-main"><span class="r-t">${esc(p.title)}</span><span class="r-s">${p.pinned ? "закреплён · " : ""}${(p.aliases || []).length} ${plural((p.aliases || []).length, "произношение", "произношения", "произношений")}</span></span><span class="r-n">${openCount(p.tag)}</span>${icon("chevron.right", "chev")}</button>`);
+    const r = el(`<button class="row"><span class="pico" style="--c:var(--${p.color || "gray"})">${icon(p.icon || "list.bullet")}</span><span class="r-main"><span class="r-t">${esc(p.title)}</span><span class="r-s">${p.archived ? "в архиве · " : p.pinned ? "закреплена · " : ""}${(p.aliases || []).length} ${plural((p.aliases || []).length, "произношение", "произношения", "произношений")}</span></span><span class="r-n">${openCount(p.tag)}</span>${icon("chevron.right", "chev")}</button>`);
     r.addEventListener("click", () => nav.push({ s: "project", tag: p.tag }));
     g.appendChild(r);
   }
-  if (FLAVOR.newProject) {
-    const add = el(`<button class="row accent-t"><span class="r-main">Новый проект</span>${icon("plus")}</button>`);
-    add.addEventListener("click", () => nav.push({ s: "project", fresh: true }));
-    g.appendChild(add);
-  }
+  const add = el(`<button class="row accent-t"><span class="r-main">Новая тема</span>${icon("plus")}</button>`);
+  add.addEventListener("click", () => nav.push({ s: "project", fresh: true }));
+  g.prepend(add);
   body.appendChild(g);
-  body.appendChild(el(FLAVOR.newProject ? '<div class="foot">Проект появляется сразу и уходит в репозиторий вместе с записями. Произношения нужны только для голоса.</div>' : '<div class="foot">Новый проект пока заводится только на Mac.</div>'));
+  body.appendChild(el('<div class="foot">Архивные темы скрыты на главном экране и при выборе темы. Записи доступны в поиске.</div>'));
 
   return s;
 }
@@ -136,15 +134,16 @@ function newTag() {
   return t;
 }
 
-export function projectEditor(route) {
+export function projectEditor(route, finish = () => nav.pop()) {
   const fresh = !!route.fresh;
   const p0 = fresh ? { tag: newTag(), title: "", icon: "list.bullet", color: "blue", aliases: [], pinned: true } : project(route.tag);
   const d = { title: p0.title, icon: p0.icon || "list.bullet", color: p0.color || "gray", aliases: [...(p0.aliases || [])], pinned: !!p0.pinned };
   const right = `<button class="glass-btn accent" data-ok aria-label="Готово">${icon("checkmark")}</button>`;
-  const { s, body } = shell({ back: true, right });
-  s.querySelector(".mini-title").textContent = fresh ? "Новый проект" : p0.title;
+  const { s, body } = shell({ back: () => finish(), right });
+  s.querySelector(".mini-title").textContent = fresh ? "Новая тема" : p0.title;
 
-  const head = el(`<div class="pp-head"><span class="pico xl"></span><input value="${esc(d.title)}" placeholder="Название проекта" aria-label="Название"></div>`);
+  const head = el(`<div class="pp-head"><span class="pico xl"></span><input value="${esc(d.title)}" placeholder="Название темы" aria-label="Название"></div>`);
+  if (fresh) s.focusFirst = () => head.querySelector("input").focus();
   const paintHead = () => { const pi = head.querySelector(".pico"); pi.style.setProperty("--c", `var(--${d.color})`); pi.innerHTML = icon(d.icon); };
   head.querySelector("input").addEventListener("input", e => { d.title = e.target.value; });
   body.appendChild(head); paintHead();
@@ -180,24 +179,45 @@ export function projectEditor(route) {
   body.appendChild(al);
   body.appendChild(el('<div class="foot">Как телефон пишет название, когда вы его говорите. Разбор ищет эти слова после типа: «идея для <b>лайт план</b>…».</div>'));
 
-  s.querySelector("[data-ok]").addEventListener("click", async () => {
-    if (fresh) {
-      const title = d.title.trim();
-      if (!title) { toast("Введите название проекта"); return; }
-      await addEvent({ kind: "project", tag: p0.tag, title, icon: d.icon, color: d.color, pinned: d.pinned, aliases: d.aliases.filter(Boolean) });
-      toast("Проект создан");
-      nav.pop();
-      return;
+  let archived = !!p0.archived;
+  if (!fresh) {
+    const archive = el('<div class="group"><button class="row accent-t"></button></div>');
+    const button = archive.querySelector("button");
+    function paintArchive() {
+      button.textContent = archived ? "Вернуть из архива" : "В архив";
     }
-    const ch = { kind: "project", tag: p0.tag };
-    if (d.title.trim() && d.title.trim() !== p0.title) ch.title = d.title.trim();
-    if (d.icon !== p0.icon) ch.icon = d.icon;
-    if (d.color !== p0.color) ch.color = d.color;
-    if (d.pinned !== !!p0.pinned) ch.pinned = d.pinned;
-    const al2 = d.aliases.filter(Boolean);
-    if (al2.join("|") !== (p0.aliases || []).join("|")) ch.aliases = al2;
-    if (Object.keys(ch).length > 2) { await addEvent(ch); toast("Сохранено"); }
-    nav.pop();
+    button.addEventListener("click", () => {
+      archived = !archived;
+      paintArchive();
+    });
+    paintArchive();
+    pin.after(archive);
+  }
+
+  const save = s.querySelector("[data-ok]");
+  save.addEventListener("click", async () => {
+    const title = d.title.trim();
+    if (!title) { toast("Введите название темы"); return; }
+    const change = { kind: "project", tag: p0.tag };
+    if (fresh || title !== p0.title) change.title = title;
+    if (fresh || d.icon !== p0.icon) change.icon = d.icon;
+    if (fresh || d.color !== p0.color) change.color = d.color;
+    if (fresh || d.pinned !== !!p0.pinned) change.pinned = d.pinned;
+    if (archived !== !!p0.archived) change.archived = archived;
+    const aliases = d.aliases.filter(Boolean);
+    if (fresh || aliases.join("|") !== (p0.aliases || []).join("|")) change.aliases = aliases;
+    if (Object.keys(change).length > 2) {
+      save.disabled = true;
+      try {
+        await addEvent(change);
+      } catch {
+        save.disabled = false;
+        toast("Не удалось сохранить тему. Попробуйте ещё раз");
+        return;
+      }
+      toast(fresh ? "Тема создана" : "Сохранено");
+    }
+    finish(p0.tag);
   });
   return s;
 }

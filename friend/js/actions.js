@@ -1,4 +1,4 @@
-import { addEvent, state, project, done, allEntries } from "./store.js";
+import { activeProjects, addEvent, state, project, done, allEntries } from "./store.js";
 import { TYPES, typeTitle, STATUS_TITLE, urgencyTitle } from "./contract.js";
 import { el, esc, openSheet, showUndo, menu, toast, projIcon, stamp } from "./ui.js";
 import { icon } from "./icons.js";
@@ -82,9 +82,9 @@ export function pickLink(e) {
 }
 
 export function pickProject(current, onPick, { allowInbox = true } = {}) {
-  const box = el(`<div class="pick"><div class="grab"></div><div class="sheet-head"><span style="width:44px"></span><h2>Проект</h2><button class="glass-btn" data-x>${icon("xmark")}</button></div><div class="sheet-body pick-list"><div class="group"></div></div></div>`);
+  const box = el(`<div class="pick"><div class="grab"></div><div class="sheet-head"><span style="width:44px"></span><h2>Тема</h2><button class="glass-btn" data-x>${icon("xmark")}</button></div><div class="sheet-body pick-list"><div class="group"></div></div></div>`);
   const g = box.querySelector(".group");
-  const opts = [...(allowInbox ? [{ tag: null, title: "Входящие" }] : []), ...state.projects];
+  const opts = [...(allowInbox ? [{ tag: null, title: "Входящие" }] : []), ...activeProjects()];
   for (const p of opts) {
     const b = el(`<button class="row">${p.tag ? projIcon(p.tag) : `<span class="pico" style="--c:var(--gray)">${icon("tray")}</span>`}<span class="r-main"><span class="r-t">${esc(p.title)}</span></span>${(p.tag || null) === (current || null) ? `<span style="color:var(--accent)">${icon("checkmark")}</span>` : ""}</button>`);
     b.addEventListener("click", () => { sh.close(); onPick(p.tag); });
@@ -143,7 +143,7 @@ export function pickTag(onPick) {
 export function entryMenu(anchor, e) {
   const p = project(e.project);
   menu(anchor, [
-    { t: "Проект", sub: p ? p.title : "Входящие", icon: "folder", fn: () => pickProject(e.project, tag => {
+    { t: "Тема", sub: p ? p.title : "Входящие", icon: "folder", fn: () => pickProject(e.project, tag => {
       if ((tag || null) !== (e.project || null)) addEvent({ entry: e.id, kind: "classify", project: tag }).then(() => toast(tag ? "В «" + project(tag).title + "»" : "Во Входящие"));
     }) },
     { t: "Тип", sub: typeTitle(e.type) || "нет", icon: "lightbulb", fn: () => pickType(e.type, type => addEvent({ entry: e.id, kind: "classify", type })) },

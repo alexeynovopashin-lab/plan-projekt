@@ -23,7 +23,7 @@ export function search() {
   const run = () => {
     const q = inp.value.trim().toLowerCase(); lastQ = inp.value;
     res.innerHTML = "";
-    if (!q) { res.appendChild(el(`<div class="empty">${icon("magnifyingglass")}Ищет по тексту всех записей, во всех проектах и во Входящих</div>`)); return; }
+    if (!q) { res.appendChild(el(`<div class="empty">${icon("magnifyingglass")}Ищет по тексту всех записей, во всех темах и во Входящих</div>`)); return; }
     const hits = allEntries().map(view).filter(e => e.text.toLowerCase().includes(q) || [...e.tags].some(t => t.includes(q))).reverse();
     if (!hits.length) { res.appendChild(el('<div class="empty">Ничего не нашлось</div>')); return; }
     res.appendChild(el(`<div class="sec-cap">${hits.length} НАЙДЕНО</div>`));

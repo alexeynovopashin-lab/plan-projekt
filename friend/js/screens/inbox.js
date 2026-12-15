@@ -1,4 +1,4 @@
-import { inbox as inboxList, state, actualProjects, addEvent, project } from "../store.js";
+import { inbox as inboxList, activeProjects, actualProjects, addEvent, project } from "../store.js";
 import { typeTitle } from "../contract.js";
 import { el, esc, when, hold, toast, plural, viewImage } from "../ui.js";
 import { blobUrl } from "../store.js";
@@ -21,12 +21,12 @@ function lev1(a, b) {
 export function suggest(text) {
   const norm = text.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ");
   const words = norm.split(/\s+/).filter(w => w.length >= 3);
-  for (const p of state.projects) {
+  for (const p of activeProjects()) {
     for (const a of p.aliases || []) {
       if (a.includes(" ") ? norm.includes(a) : words.some(w => a.length >= 3 && lev1(w, a))) return p.tag;
     }
   }
-  for (const p of state.projects) {
+  for (const p of activeProjects()) {
     for (const a of p.aliases || []) {
       if (a.includes(" ") || a.length < 4) continue;
       if (words.some(w => w.length >= 4 && lev1(w.slice(0, a.length - 1), a.slice(0, a.length - 1)))) return p.tag;
@@ -38,13 +38,14 @@ export function suggest(text) {
 export function inbox() {
   const list = inboxList().map(view).filter(e => !e.closed).reverse();
   const { s, body } = shell({ title: "Входящие", right: searchBtn(),
-    sub: list.length ? list.length + " " + plural(list.length, "запись", "записи", "записей") + " без проекта" : "" });
+    sub: list.length ? list.length + " " + plural(list.length, "запись", "записи", "записей") + " без темы" : "" });
   wire(s);
   if (!list.length) {
-    body.appendChild(el(`<div class="empty">${icon("tray")}Всё разобрано.<br>Сюда попадает запись, если проект не узнан.</div>`));
+    body.appendChild(el(`<div class="empty">${icon("tray")}Всё разобрано.<br>Сюда попадает запись, если тема не выбрана.</div>`));
     return s;
   }
-  const order = [...actualProjects(), ...state.projects.filter(p => !actualProjects().includes(p))];
+  const actual = actualProjects();
+  const order = [...actual, ...activeProjects().filter(p => !actual.includes(p))];
   for (const e of list) {
     const hint = suggest(e.text);
     const card = el(`<div class="ibox">

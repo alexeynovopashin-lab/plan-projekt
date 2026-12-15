@@ -17,7 +17,7 @@ export function shell({ title = "", back = false, right = "", tint = "", sub = "
     ${sub ? `<div class="subline">${sub}</div>` : ""}
     <div class="body"></div>
   </div></div>`);
-  if (back) s.querySelector(".back").addEventListener("click", () => nav.pop());
+  if (back) s.querySelector(".back").addEventListener("click", typeof back === "function" ? back : () => nav.pop());
   const sc = s.querySelector(".scroller");
   sc.addEventListener("scroll", () => s.classList.toggle("scrolled", sc.scrollTop > 44), { passive: true });
   return { s, sc, body: s.querySelector(".body") };

@@ -77,10 +77,10 @@ function refold() {
   for (const [id, e] of state.rawEntries) state.entries.set(id, foldEntry(e, byEntry.get(id) || []));
   // registry + project events (new project, or a change of icon/colour/pin from the phone)
   const map = new Map(state.registry.projects.map(p => [p.tag, { ...p, aliases: [...(p.aliases || [])] }]));
-  projEv.sort((a, b) => (a.at < b.at ? -1 : 1));
+  projEv.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   for (const ev of projEv) {
     const p = map.get(ev.tag) || { tag: ev.tag, title: ev.title || ev.tag, aliases: [] };
-    for (const k of ["title", "icon", "color", "pinned", "aliases"]) if (k in ev) p[k] = ev[k];
+    for (const k of ["title", "icon", "color", "pinned", "aliases", "archived"]) if (k in ev) p[k] = ev[k];
     map.set(ev.tag, p);
   }
   state.projects = [...map.values()];
@@ -92,6 +92,7 @@ export async function writeRegistry(reg) {
 
 export async function addEvent(fields, { at = new Date(), by = BY, silent = false } = {}) {
   const ev = { id: newId(at), at: localStamp(at), ...(fields.entry ? { entry: fields.entry } : {}), by, ...fields };
+  if (fields.kind === "project") ev.at = at.toISOString();
   await putFile(eventPath(ev.id), JSON.stringify(ev, null, 2));
   state.events.push(ev);
   if (!silent) { refold(); emit(); }
@@ -161,6 +162,7 @@ export async function removeFiles(paths) {
 }
 
 // ---- queries ----
+export const activeProjects = () => state.projects.filter(p => !p.archived);
 export const project = tag => state.projects.find(p => p.tag === tag) || null;
 export const allEntries = () => [...state.entries.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
 export const entriesOf = tag => allEntries().filter(e => (tag ? e.project === tag : !e.project));
@@ -198,7 +200,7 @@ export function actualProjects(now = Date.now()) {
     const e = ev.entry && state.entries.get(ev.entry);
     if (e && e.project && now - new Date(ev.at).getTime() < 14 * DAY) recent.add(e.project);
   }
-  return state.projects.filter(p => p.pinned || recent.has(p.tag));
+  return activeProjects().filter(p => p.pinned || recent.has(p.tag));
 }
 
 export const openCount = tag => allEntries().filter(e => e.project === tag && !e.closed).length;
