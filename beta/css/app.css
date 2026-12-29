@@ -366,7 +366,7 @@ button.row:active, .row.tap:active { background: var(--press); }
    «Подробно» rows (Alexey's screenshot, 17.11). */
 .accessory {
   position: relative; flex: none; z-index: 5; height: 52px; border-radius: 26px; margin: 4px 10px var(--bar-bottom);
-  display: grid; grid-template-columns: repeat(4, 1fr); align-items: center;
+  display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
 }
 /* Keyboard up: the sheet fits the visible area, and the toolbar sits on the keyboard — the home-bar
    gap is under the keyboard then (measured: 44 pt of empty space, Alexey's screenshot 17.11). */
@@ -653,3 +653,12 @@ button.chip.urg { display: inline-flex; align-items: center; gap: 6px; }
 .pic-edit > button.po { position: absolute; left: 8px; bottom: 8px; padding: 7px 12px; border-radius: 14px; background: rgba(0,0,0,0.55); color: #fff; font-size: var(--t-foot); font-weight: 600; }
 .cap .cap-thumbs .th button.ed { position: absolute; left: 4px; bottom: 4px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,0.6); color: #fff; display: grid; place-items: center; }
 .cap .cap-thumbs .th button.ed .ic { width: 14px; height: 14px; }
+
+/* Local voice draft: separate from existing notes until recognition finishes. */
+.cap-voice:not([hidden]) { margin: 8px 0; padding-top: 8px; border-top: 1px solid var(--fill-2); }
+.voice-line { display:flex; align-items:center; gap:8px; font-size:var(--t-foot); color:var(--ink-2); }
+.voice-line span { flex:1; }
+.voice-line select { max-width:110px; color:inherit; font:inherit; border:0; border-radius:8px; padding:6px; background:var(--fill-2); }
+.voice-preview { white-space:pre-wrap; font-size:16px; margin-top:8px; color:var(--ink-2); }
+.accessory button.recording { color:var(--red); }
+.accessory button:disabled { opacity:.45; }

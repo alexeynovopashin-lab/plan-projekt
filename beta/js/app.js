@@ -160,6 +160,6 @@ async function start() {
   document.addEventListener("visibilitychange", () => { if (document.hidden) flushPending(); });
   if (FLAVOR.setup && !config().token) openSetup();
   bindSync();   // send to the entries repo on open / return / back online, once Alexey sent the first time
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || ["localhost", "127.0.0.1"].includes(location.hostname))) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 start();

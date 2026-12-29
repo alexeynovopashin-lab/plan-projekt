@@ -155,6 +155,6 @@ async function start() {
   document.addEventListener("visibilitychange", () => { if (document.hidden) flushPending(); });
   if (FLAVOR.setup && !config().token) openSetup();
   bindSync();   
-  if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || ["localhost", "127.0.0.1"].includes(location.hostname))) navigator.serviceWorker.register("sw.js").catch(() => {});
 }
 start();

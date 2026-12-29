@@ -1,0 +1,11 @@
+TinyASR: https://github.com/dkaraush/tinyasr (Apache-2.0)
+Official web demo assets retrieved 2026-12-29 from https://dkaraush.github.io/tinyasr/
+web/tinyasr.wasm, models/silero_vad.onnx.gz, models/en-ru-uk.tzf.gz.
+Checksums pinned in js/speech/tinyasr-worker.js; not claimed reproducible from source HEAD.
+License source: c2e03f26442ab2e4b9e14c3919a85eede2f86d84.
+Silero VAD: MIT, https://github.com/snakers4/silero-vad ; see LICENSE-silero.
+Upstream README describes models trained primarily on YODAS v3, CC BY 3.0:
+https://huggingface.co/datasets/espnet/yodas3 (per-source attribution).
+Official model card: https://huggingface.co/TelegramMessenger/TinyASR
+The card explicitly licenses quantized model files under Apache-2.0.
+The upstream binaries and weights are redistributed unchanged; PlanProjekt adds its own JS bridge.

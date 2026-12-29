@@ -5,6 +5,7 @@ import { el, esc, openSheet, toJpeg, projIcon, toast, stamp, headTags } from "..
 import { icon } from "../icons.js";
 import { projectEditor } from "./settings.js";
 import { pickProject } from "../actions.js";
+import { LocalSpeech, speechAssetsCached } from "../speech/local-speech.js";
 
 let kbBound = false;
 function bindKeyboard() {
@@ -36,6 +37,10 @@ export function capture({ project: tag = null, type = null } = {}) {
       <div class="cap-field">
         <div class="p-head cap-head"><span class="p-date"></span><span class="p-tags"></span></div>
         <textarea placeholder="Что заметили?" enterkeyhint="enter"></textarea>
+        <div class="cap-voice" hidden>
+          <div class="voice-line"><span data-voice-status role="status" aria-live="polite"></span><select data-voice-lang aria-label="Язык диктовки"><option value="ru">Русский</option><option value="en">English</option><option value="uk">Українська</option></select></div>
+          <div class="voice-preview" data-voice-preview hidden></div>
+        </div>
         <div class="cap-thumbs"></div>
         <div class="cap-chips"></div>
       </div>
@@ -51,6 +56,7 @@ export function capture({ project: tag = null, type = null } = {}) {
     <div class="panel"></div>
     <div class="accessory glass">
       <label aria-label="Картинка" style="display:grid;place-items:center;height:52px">${icon("camera")}<input type="file" accept="image/*" class="sr" multiple></label>
+      <button data-voice aria-label="Локальная диктовка" title="Локальная диктовка">${icon("mic")}</button>
       <button data-p="type" aria-label="Тип">${icon("lightbulb")}</button>
       <button data-p="due" aria-label="Срок">${icon("calendar")}</button>
       <button data-p="tag" aria-label="Тег">${icon("number")}</button>
@@ -116,7 +122,79 @@ export function capture({ project: tag = null, type = null } = {}) {
     const tag = value.trim().replace(/^#+/, "").trim().toLowerCase();
     if (tag && !st.tags.includes(tag)) st.tags.push(tag);
   }
-  const valid = () => { ok.disabled = !ta.value.trim() && !st.files.length; };
+  let voiceState = "idle", voice = null, spoken = "", dismissed = false, cachedSpeech = false;
+  speechAssetsCached().then(cached=>{cachedSpeech=cached;});
+  const voiceBtn = box.querySelector("[data-voice]"), voicePanel = box.querySelector(".cap-voice");
+  const voiceStatus = box.querySelector("[data-voice-status]"), voicePreview = box.querySelector("[data-voice-preview]");
+  const voiceLang = box.querySelector("[data-voice-lang]");
+  const busyVoice = () => ["prepare", "starting", "recording", "finishing"].includes(voiceState);
+  const valid = () => { ok.disabled = busyVoice() || (!ta.value.trim() && !st.files.length); };
+  function voiceUI(state, status) {
+    voiceState = state;
+    voicePanel.hidden = false; voiceStatus.textContent = status;
+    voiceBtn.disabled = ["prepare", "starting", "finishing"].includes(state);
+    voiceLang.disabled = busyVoice();
+    const rec = state === "recording";
+    voiceBtn.classList.toggle("recording", rec);
+    voiceBtn.innerHTML = icon(rec ? "stop.fill" : "mic");
+    voiceBtn.setAttribute("aria-label", rec ? "Завершить диктовку" : "Локальная диктовка");
+    valid();
+  }
+  function showSpoken(text) {
+    spoken = text;
+    voicePreview.textContent = text; voicePreview.hidden = !text;
+  }
+  function appendSpoken(text) {
+    if (!text.trim()) return;
+    ta.value += (ta.value.trim() ? "\n" : "") + text.trim();
+    showSpoken(""); valid();
+  }
+  function voiceError(message) {
+    if (dismissed) return;
+    voice?.close(); voice=null;
+    appendSpoken(spoken);
+    spoken="";
+    voiceUI("idle", "Диктовка: " + message + ". Можно повторить или написать вручную.");
+  }
+  async function endVoice() {
+    if (voiceState !== "recording") return;
+    voiceUI("finishing", "Завершаем распознавание…");
+    const current=voice;
+    try {
+      const result=await current.stop();
+      if(dismissed||voice!==current)return;
+      appendSpoken(result || spoken);
+      voiceUI("ready", result ? "Текст добавлен. Его можно исправить." : "Речь не распознана. Попробуй ещё раз.");
+    } catch(e) { if(voice===current)voiceError(e.message); }
+  }
+  voiceBtn.addEventListener("click", async () => {
+    if (voiceState === "recording") { await endVoice(); return; }
+    if (busyVoice()) return;
+    ta.blur();
+    if (!voice) {
+      const current=voice=new LocalSpeech({onText:showSpoken,onError:voiceError,onLimit:endVoice,onInterrupt:endVoice});
+      if(!cachedSpeech) {
+        voiceUI("prepare", "Подготовка локальной модели · первая загрузка около 35 МБ…");
+        try {
+          await current.prepare();
+          if(dismissed||voice!==current)return;
+          cachedSpeech=true;
+          voiceUI("ready", "Готово. Нажми микрофон и говори.");
+        } catch(e) {if(voice===current)voiceError(e.message);}
+        return;
+      }
+    }
+    showSpoken("");
+    voiceUI("starting", "Подключаем микрофон…");
+    const current=voice;
+    try {
+      await current.start(voiceLang.value);
+      if(dismissed||voice!==current)return;
+      voiceUI("recording", "Запись · нажми ещё раз, чтобы закончить");
+    } catch(e) {if(voice===current)voiceError(e.name==="NotAllowedError"?"Нет доступа к микрофону":e.message);}
+  });
+  const visibility = () => { if(document.hidden) { if(voiceState==="recording")endVoice(); else if(voiceState==="starting")voiceError("Запись прервана"); } };
+  document.addEventListener("visibilitychange",visibility);
 
   function showPanel(kind) {
     if (st.panel === "tag") {
@@ -158,13 +236,13 @@ export function capture({ project: tag = null, type = null } = {}) {
     }
   }
 
-  const sh = openSheet(box, { tall: true, cls: "cap-sheet" });
+  const sh = openSheet(box, { tall: true, cls: "cap-sheet", onClose: () => { dismissed=true; voice?.close(); document.removeEventListener("visibilitychange",visibility); } });
   ta.focus();   
   paintProject(); paintChips();
 
   ta.addEventListener("input", valid);
   box.querySelector("[data-x]").addEventListener("click", () => {
-    if ((ta.value.trim() || st.files.length) && !confirm("Выбросить запись?")) return;
+    if ((ta.value.trim() || st.files.length || busyVoice()) && !confirm("Выбросить запись?")) return;
     sh.close();
   });
   box.querySelector("[data-proj]").addEventListener("click", () => pickProject(st.tag, t => { st.tag = t; paintProject(); }));
@@ -204,6 +282,7 @@ export function capture({ project: tag = null, type = null } = {}) {
   });
 
   ok.addEventListener("click", async () => {
+    if (busyVoice()) return;
     const text = ta.value.trim();
     if (!text && !st.files.length) return;
     readTag();
